@@ -119,6 +119,16 @@ fun SongActionsMenu(
     onToggleLike: () -> Unit,
     onToggleDislike: () -> Unit,
     onAddToPlaylist: () -> Unit,
+    /**
+     * Files this track in the device's own favorites folder, or takes it
+     * back out — [com.music.bitchord.data.Favorites], which takes a stream
+     * and a device file alike, where the rating above belongs to whichever
+     * of YouTube or the offline Liked playlist the track answers to. Null
+     * hides the row; every caller that can show a track can file it, so in
+     * practice it is always passed.
+     */
+    isFavorite: Boolean = false,
+    onToggleFavorite: (() -> Unit)? = null,
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -293,7 +303,7 @@ fun SongActionsMenu(
         // playlist's answer there, not YouTube's, and neither needs an account.
         // Remove stands without an account too: a playlist imported onto
         // this device is the user's to edit while signed out.
-        if (canRate || onRemoveFromPlaylist != null) {
+        if (canRate || onRemoveFromPlaylist != null || onToggleFavorite != null) {
             if (startsGroup()) IosMenuSeparator()
             if (canRate) {
                 ActionRow(
@@ -301,6 +311,20 @@ fun SongActionsMenu(
                     label = stringResource(R.string.add_to_playlist),
                     accent = palette.accent,
                     onClick = onAddToPlaylist,
+                )
+            }
+            // The favorites folder is this device's own, so the row stands
+            // signed in or out, for a stream as much as for a file — and,
+            // like the rating, it stays up after a tap so the new state
+            // shows in place.
+            onToggleFavorite?.let { toggleFavorite ->
+                ActionRow(
+                    icon = if (isFavorite) SfIcons.HeartFill else SfIcons.Heart,
+                    label = stringResource(
+                        if (isFavorite) R.string.remove_from_favorites else R.string.add_to_favorites,
+                    ),
+                    accent = palette.accent,
+                    onClick = toggleFavorite,
                 )
             }
             onRemoveFromPlaylist?.let {

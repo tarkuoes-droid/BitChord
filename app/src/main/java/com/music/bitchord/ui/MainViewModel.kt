@@ -111,6 +111,7 @@ import com.music.bitchord.playback.StreamChoice
 import com.music.bitchord.ui.screens.CACHE_FOLDER_BROWSE_ID
 import com.music.bitchord.data.LocalGroup
 import com.music.bitchord.data.LocalGroups
+import com.music.bitchord.data.Favorites
 import com.music.bitchord.data.OfflinePlaylists
 import com.music.bitchord.data.matchesSearch
 import java.util.Locale
@@ -2827,6 +2828,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     ?: BrowseType.PLAYLIST
             browseId.startsWith(LocalGroups.PREFIX) -> LocalGroups.typeOf(browseId) ?: fallback
             browseId.startsWith(OfflinePlaylists.PREFIX) -> BrowseType.PLAYLIST
+            browseId.startsWith(Favorites.PREFIX) -> BrowseType.PLAYLIST
             browseId.startsWith("UC") -> BrowseType.ARTIST
             browseId.startsWith("MPREb") || browseId.startsWith("VLOLAK") || browseId.startsWith("OLAK") -> BrowseType.ALBUM
             browseId.startsWith("VL") || browseId.startsWith("PL") -> BrowseType.PLAYLIST
@@ -2955,6 +2957,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Named by the store rather than by whatever opened it, which
             // may be a "Playing from" label from before a rename.
             OfflinePlaylists.get(browseId)?.let { name = it.title }
+            // The favorites folder's name is the app's too, not the caller's.
+            if (Favorites.isFavoritesPage(browseId)) name = text(R.string.favorite_music)
             val local = localPageState(browseId)
             // Reopened by id alone — the player's "Playing from" — a page off
             // the device arrives with only its title, and offline nothing from
@@ -3191,6 +3195,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val playlist = OfflinePlaylists.get(browseId) ?: return UiState.Error(text(R.string.no_tracks_here))
             return nonEmpty(LocalMediaRepository.present(context, playlist.songs)) {
                 text(if (playlist.isLiked) R.string.offline_liked_empty else R.string.offline_playlist_empty)
+            }
+        }
+        if (Favorites.isFavoritesPage(browseId)) {
+            // The folder holds streams as well as files, and
+            // [LocalMediaRepository.present] answers only for files — it
+            // would drop every stream put to it. So the files in the folder
+            // are asked about, and the streams are kept as they are.
+            val stored = Favorites.songs.value
+            val presentKeys = LocalMediaRepository.present(context, stored.filter { it.localUri != null })
+                .mapTo(HashSet()) { Favorites.keyOf(it) }
+            return nonEmpty(stored.filter { it.localUri == null || Favorites.keyOf(it) in presentKeys }) {
+                text(R.string.favorites_empty)
             }
         }
         com.music.bitchord.data.spotify.LocalPlaylistStore.getPlaylist(browseId)?.let { playlist ->
