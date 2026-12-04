@@ -359,6 +359,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.music.bitchord.ui.screens.localizedLabel
+import com.music.bitchord.data.Favorites
 import com.music.bitchord.data.LocalGroups
 import com.music.bitchord.data.OfflinePlaylists
 import com.music.bitchord.data.toGroup
@@ -1025,6 +1026,17 @@ private fun BitChordApp(
     val offlineLiked by OfflinePlaylists.liked.collectAsStateWithLifecycle()
     val offlinePlaylists by OfflinePlaylists.playlists.collectAsStateWithLifecycle()
     val offlinePlaylistGroups = remember(offlinePlaylists) { offlinePlaylists.map { it.toGroup() } }
+    // The favorites folder sits in the same Playlists tab, right after
+    // Liked: the two device-owned collections lead, the user's own
+    // playlists follow.
+    val favoriteSongs by Favorites.songs.collectAsStateWithLifecycle()
+    val favoriteKeys by Favorites.favoriteKeys.collectAsStateWithLifecycle()
+    val favoriteTitle = stringResource(R.string.favorite_music)
+    val allPlaylistGroups = remember(offlinePlaylistGroups, favoriteSongs, favoriteTitle) {
+        offlinePlaylistGroups.take(1) +
+            Favorites.toGroup(favoriteTitle) +
+            offlinePlaylistGroups.drop(1)
+    }
     val likeStatusOf: (Song) -> LikeStatus = { song ->
         val uri = song.localUri
         when {
@@ -1106,6 +1118,14 @@ private fun BitChordApp(
     LaunchedEffect(topDetail?.browseId, offlinePlaylists) {
         val openPage = topDetail ?: return@LaunchedEffect
         if (openPage.songs !is UiState.Loading && OfflinePlaylists.isOfflinePlaylist(openPage.browseId)) {
+            viewModel.reloadLocalDetail(openPage.browseId)
+        }
+    }
+    // The favorites folder's page follows its store the same way: a track
+    // filed or taken out from its own menu leaves no stale row behind.
+    LaunchedEffect(topDetail?.browseId, favoriteSongs) {
+        val openPage = topDetail ?: return@LaunchedEffect
+        if (openPage.songs !is UiState.Loading && Favorites.isFavoritesPage(openPage.browseId)) {
             viewModel.reloadLocalDetail(openPage.browseId)
         }
     }
@@ -3372,7 +3392,7 @@ private fun BitChordApp(
                                     onDownload = if (isCache) downloadFromCache else null,
                                     onRemoveFromCache = if (isCache) removeFromCache else null,
                                     tabs = if (isDevice) LocalFolderTab.DEVICE else LocalFolderTab.BASIC,
-                                    playlists = if (isDevice) offlinePlaylistGroups else emptyList(),
+                                    playlists = if (isDevice) allPlaylistGroups else emptyList(),
                                     onCreatePlaylist = if (isDevice) ({ creatingOfflinePlaylist = true }) else null,
                                 )
                             } else {
@@ -4732,6 +4752,11 @@ private fun BitChordApp(
                         playlistTarget = song
                     }
                 },
+                // Stays open, like the rating: the row shows the new state
+                // in place. The folder is the device's own, so this is the
+                // same tap for a stream and for a file.
+                isFavorite = Favorites.keyOf(song) in favoriteKeys,
+                onToggleFavorite = { Favorites.toggle(song) },
                 onRemoveFromPlaylist = editable?.let {
                     {
                         songActions = null
@@ -4743,6 +4768,13 @@ private fun BitChordApp(
                         {
                             songActions = null
                             OfflinePlaylists.remove(id, song)
+                        }
+                    } ?: detail?.browseId
+                    ?.takeIf { !fromPlayer && Favorites.isFavoritesPage(it) }
+                    ?.let {
+                        {
+                            songActions = null
+                            Favorites.remove(song)
                         }
                     } ?: detail?.browseId
                     ?.takeIf { id -> !fromPlayer && localPlaylists.any { it.browseId == id } }
@@ -6528,7 +6560,7 @@ private fun SongSort.localizedLabel(): String = when (this) {
 private fun String?.isDeviceFolder(): Boolean =
     this != null && startsWith("local:") &&
         !startsWith(Downloads.PLAYLIST_PREFIX) && !startsWith(LocalGroups.PREFIX) &&
-        !startsWith(OfflinePlaylists.PREFIX)
+        !startsWith(OfflinePlaylists.PREFIX) && !startsWith(Favorites.PREFIX)
 
 /**
  * Whether [videoId] is the track playing, and is known to be playing YouTube's

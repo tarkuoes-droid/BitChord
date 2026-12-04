@@ -2494,6 +2494,7 @@ private fun DetailPage.headerLines(trackCount: Int, playtime: String? = null): P
 private fun DetailPage.placeholderIcon(): ImageVector = deviceFolderIcon(browseId) ?: when {
     LocalGroups.isArtist(browseId) -> Icons.Rounded.Person
     OfflinePlaylists.isLikedPage(browseId) -> Icons.Rounded.Favorite
+    com.music.bitchord.data.Favorites.isFavoritesPage(browseId) -> Icons.Rounded.Favorite
     LocalGroups.isDirectory(browseId) -> Icons.Rounded.Folder
     type == BrowseType.ALBUM -> Icons.Rounded.Album
     type == BrowseType.PLAYLIST -> Icons.AutoMirrored.Rounded.QueueMusic

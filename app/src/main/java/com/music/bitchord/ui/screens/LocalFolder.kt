@@ -666,6 +666,7 @@ private fun LocalGroup.coverArt(): String? {
 
 private fun LocalGroup.placeholderIcon(): ImageVector = when {
     OfflinePlaylists.isLikedPage(browseId) -> Icons.Rounded.Favorite
+    com.music.bitchord.data.Favorites.isFavoritesPage(browseId) -> Icons.Rounded.Favorite
     LocalGroups.isDirectory(browseId) -> Icons.Rounded.Folder
     type == BrowseType.PLAYLIST -> Icons.AutoMirrored.Rounded.QueueMusic
     else -> Icons.Rounded.Album

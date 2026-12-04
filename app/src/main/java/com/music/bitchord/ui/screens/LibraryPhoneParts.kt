@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Lan
 import androidx.compose.material.icons.rounded.Storage
@@ -53,7 +54,17 @@ fun libraryLinks(): List<LibraryLink> {
         ),
         icon = icon,
     )
+    // The favorites folder leads the list: it is the one collection here
+    // that holds streams as well as files, and the count is read live so
+    // the row never names a folder that has since emptied or filled.
+    val favoriteSongs by com.music.bitchord.data.Favorites.songs.collectAsStateWithLifecycle()
     return listOfNotNull(
+        link(
+            stringResource(R.string.favorite_music),
+            stringResource(R.string.local_playlist_subtitle, favoriteSongs.size),
+            com.music.bitchord.data.Favorites.BROWSE_ID,
+            icon = Icons.Rounded.Favorite,
+        ),
         link(
             stringResource(R.string.downloads),
             stringResource(R.string.downloaded_songs),
